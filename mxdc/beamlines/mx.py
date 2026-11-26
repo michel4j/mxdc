@@ -35,6 +35,7 @@ class MXBeamline(Beamline):
         'xrf.beamstop': 50.0,
         'xrf.attenuation': 90,
         'xrf.exposure': 0.5,
+        'xrf.aperture': None,
 
         'raster.max_freq': 100,
         'raster.max_speed': 0.5,
