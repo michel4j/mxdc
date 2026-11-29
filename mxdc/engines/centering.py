@@ -435,7 +435,7 @@ class Centering(Engine):
                 'range': RASTER_DELTA,
                 'hsteps': 1 if step == "edge" else hsteps,
                 'vsteps': vsteps,
-                'exposure': exposure,
+                'exposure': 1.5 * exposure if step == 'edge' else exposure,    # edge needs more time
                 'attenuation': 0.0,
                 'low_dose': True,
                 'aperture': aperture,
@@ -476,7 +476,9 @@ class Centering(Engine):
                 best_score = grid_scores[best]
                 best_index = grid_config['grid_index'].index(best)
                 point = grid_config['grid_xyz'][best_index]
+                print(best_index, best_score, point)
                 score = scipy.stats.percentileofscore(grid_scores.ravel(), best_score)
+                self.beamline.goniometer.wait(start=False, stop=True)
                 self.beamline.goniometer.stage.move_xyz(point[0], point[1], point[2], wait=True)
                 self.beamline.goniometer.save_centering()
                 logger.info(f'Best diffraction at {best_index + 1}: score={score:0.1f}%')

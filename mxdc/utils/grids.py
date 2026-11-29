@@ -40,6 +40,12 @@ class GridSettings:
         return 1 if PHASE_RANGE[0] < phase < PHASE_RANGE[1] else 0
 
     def get_settings_space(self, max_steps=MAX_STEPS, max_exposure=MAX_EXPOSURE):
+        shape = (self.max_steps, self.max_exposure)
+        i, j = np.indices(shape)
+        phases = (i * j / TIME_CONSTANT) % 1
+        return ((phases > PHASE_RANGE[0]) & (phases < PHASE_RANGE[1])).astype(int)
+
+    def get_settings_space2(self, max_steps=MAX_STEPS, max_exposure=MAX_EXPOSURE):
         points = np.array(
             [
                 (steps, exposure, self.score_setting(steps, exposure))
@@ -64,8 +70,10 @@ class GridSettings:
     def fix(self, steps: int, exposure: int):
         phase = (steps * exposure / TIME_CONSTANT) % 1
         score = self.score_setting(steps, exposure)
-        if score or steps == 1:
+        if score:
             return (steps, exposure)
+        elif steps == 1:
+            return self.fix_exposure(steps, exposure)
         else:
             best_steps, best_exposure = self.nearest[:, steps, exposure]
             logger.info(
@@ -73,6 +81,30 @@ class GridSettings:
             )
             return int(best_steps), int(best_exposure)
 
+    def fix_exposure(self, steps: int, exposure: int) -> tuple[int, int]:
+        """
+        get the closest exposure that works
+        :param steps: horizontal steps
+        :param exposure: requested exposure
+        :return: tuple of steps and fixed exposure time ms
+        """
+
+        matches = np.flatnonzero(self.grid[steps, :] == 1)
+        if matches.size == 0:
+            return steps, exposure
+        return steps, int(matches[np.argmin(np.abs(matches - exposure))])
+
+    def fix_steps(self, steps: int, exposure: int) -> tuple[int, int]:
+        """
+        get the closest steps that works
+        :param steps: horizontal steps
+        :param exposure: requested exposure
+        :return: tuple of fixed steps and exposure in ms
+        """
+        matches = np.flatnonzero(self.grid[:, exposure] == 1)
+        if matches.size == 0:
+            return steps, exposure
+        return int(matches[np.argmin(np.abs(matches - steps))]), exposure
 
 class AlternateRowReversed:
     """
