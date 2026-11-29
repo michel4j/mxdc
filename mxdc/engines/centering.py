@@ -6,15 +6,19 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+import bisect
+
 import cv2
 import numpy
 import scipy.stats
 import yaml
 from zope.interface import Interface
+import numpy as np
+from scipy import ndimage
 
 from mxdc import Registry, Engine, Device
 from mxdc.devices.interfaces import ICenter
-from mxdc.utils import imgproc, datatools, converter, misc
+from mxdc.utils import imgproc, datatools, converter, misc, grids
 from mxdc.utils.log import get_module_logger
 
 # setup module logger with a default do-nothing handler
@@ -39,6 +43,38 @@ class ICenteringEngine(Interface):
 
     def get_next(self):
         pass
+
+
+def find_brightest_peak(image, min_snr=5.0, min_diff=None):
+    # Find the integer (row, col) of the global maximum
+    peak_coords = ndimage.maximum_position(image)
+    peak_val = image[peak_coords]
+
+    # Estimate background level and noise robustly using median and MAD
+    # (Median Absolute Deviation prevents the peak itself from skewing the stats)
+    bg_median = np.nanmedian(image)
+    mad = np.nanmedian(np.abs(image - bg_median))
+    bg_std = 1.4826 * mad  # Scale MAD to match standard deviation for Gaussian noise
+
+    # Check relative prominence (SNR)
+    if bg_std > 0 and (peak_val - bg_median) < (min_snr * bg_std):
+        return None
+
+    # Optional: Check absolute intensity difference above background
+    if min_diff is not None and (peak_val - bg_median) < min_diff:
+        return None
+
+    return tuple(int(c) for c in peak_coords)
+
+
+def get_next_lower(sorted_items, current_val):
+    idx = bisect.bisect_left(sorted_items, current_val)
+    return sorted_items[idx - 1] if idx > 0 else current_val
+
+
+def get_next_higher(sorted_items, current_val):
+    idx = bisect.bisect_right(sorted_items, current_val)
+    return sorted_items[idx] if idx < len(sorted_items) else current_val
 
 
 class Centering(Engine):
@@ -124,7 +160,7 @@ class Centering(Engine):
         """
 
         total_range = 180
-        recorder = imgproc.LoopRecorder(self.beamline.goniometer.omega, total_range,  self.device)
+        recorder = imgproc.LoopRecorder(self.beamline.goniometer.omega, total_range, self.device)
         recorder.start()
         self.beamline.goniometer.omega.move_by(total_range, wait=True)
         recorder.stop()
@@ -142,7 +178,7 @@ class Centering(Engine):
         """
 
         total_range = 180
-        recorder = imgproc.LoopRecorder(self.beamline.goniometer.omega, total_range,  self.device)
+        recorder = imgproc.LoopRecorder(self.beamline.goniometer.omega, total_range, self.device)
         recorder.start()
         self.beamline.goniometer.omega.move_by(total_range, wait=True)
         recorder.stop()
@@ -220,7 +256,7 @@ class Centering(Engine):
             elif last_trial:
                 recorder = self.loop_face()
                 step['loop_face'] = recorder.get_face_angle()
-                valid_objects = ['crystal', 'loop']     # prioritize crystals at the end
+                valid_objects = ['crystal', 'loop']  # prioritize crystals at the end
 
             # find first valid object, loop first then crystal then pin
             objects = self.device.wait(2)
@@ -242,7 +278,7 @@ class Centering(Engine):
                 logger.debug(f'Adjustment: {-xmm:0.4f}, {-ymm:0.4f}')
                 good_trials += 1
                 if good_trials > 2:
-                    valid_objects = ['loop', 'crystal']    # ignore pins after two good trials
+                    valid_objects = ['loop', 'crystal']  # ignore pins after two good trials
 
                 omega_step = 90
                 step['object_found'] = found
@@ -365,21 +401,29 @@ class Centering(Engine):
         scores.append(self.score)
         aperture = self.beamline.config.raster.aperture
         exposure = self.beamline.config.raster.exposure
-        self.beamline.aperture.set(aperture)
-
         resolution = RASTER_RESOLUTION
         energy = self.beamline.energy.get_position()
         loop = self.beamline.sample_xcenter.get_state('loop')
+        apertures = list(sorted(self.beamline.aperture.get_choices()))
 
         for step in ['face', 'edge']:
             self.beamline.goniometer.wait(start=False, stop=True)
             if step == 'edge':
                 self.beamline.goniometer.omega.move_by(90, wait=True)
-                time.sleep(1)
 
             logger.info(f'Performing diffraction centering step: {step}')
-            width = self.pixel_to_mm(loop.w) * 1e3  # in microns
-            height = self.pixel_to_mm(loop.h) * 1e3  # in microns
+            width = int(self.pixel_to_mm(loop.w) * 1e3)  # in microns
+            height = int(self.pixel_to_mm(loop.h) * 1e3)  # in microns
+
+            # Adjust aperture to be reasonable for grid size
+            hsteps, vsteps = width // aperture, height // aperture
+
+            if max(hsteps, vsteps) > 25:
+                aperture = get_next_higher(apertures, aperture)
+                hsteps, vsteps = width // aperture, height // aperture
+            elif max(hsteps, vsteps) < 8:
+                aperture = get_next_lower(apertures, aperture)
+                hsteps, vsteps = width // aperture, height // aperture
 
             angle = self.beamline.goniometer.omega.get_position()
             params = {
@@ -388,10 +432,14 @@ class Centering(Engine):
                 'activity': 'raster',
                 'energy': energy,
                 'delta': RASTER_DELTA,
+                'range': RASTER_DELTA,
+                'hsteps': 1 if step == "edge" else hsteps,
+                'vsteps': vsteps,
                 'exposure': exposure,
                 'attenuation': 0.0,
                 'low_dose': True,
                 'aperture': aperture,
+                'scoring': grids.ScoringScheme.SUMMARY,
                 'distance': converter.resol_to_dist(
                     resolution, self.beamline.detector.mm_size, energy
                 ),
@@ -400,59 +448,43 @@ class Centering(Engine):
                 'angle': angle,
             }
 
-            if step == 'edge':
-                params.update({
-                    'hsteps': 1,
-                    'vsteps': int(height // aperture),
-                    'range': 0.25,
-                })
-            else:
-                params.update({
-                    'hsteps': int(width // aperture),
-                    'vsteps': int(height // aperture),
-                    'range': 0.25,
-                })
-
             params = datatools.update_for_sample(
                 params, sample=self.sample_store.get_current(), session=self.beamline.session_key
             )
 
             self.collector.configure(params)
-            switch_mode = (step == "edge")
-            self.collector.run(switch_to_center=False)
+            self.collector.run(switch_to_center=(step == "edge"))
 
             # wait for results
             while not self.collector.is_complete():
-                time.sleep(.1)
-
-            time.sleep(2.0)
+                time.sleep(0.1)
 
             logger.info(f'All grid scores now available for {step}')
-            config = self.collector.get_grid()
-            grid_params = config['grid_params']
-            scores = config['grid_scores']  #
-            
-            config = grids.fix_grid(grid_params, config)
-            
-            # grid_scores = gaussian_filter(grid_config['grid_scores'], 2, mode='reflect')
+            grid_config = self.collector.get_grid()
+            grid_params = grid_config['grid_params']
+            grid_scores = grid_config['grid_scores']  #
 
             steps[step] = {
                 'parameters': grid_params,
                 'scores': grid_scores,
             }
 
-            best = numpy.unravel_index(grid_scores.argmax(axis=None), grid_scores.shape)
+            # best = numpy.unravel_index(grid_scores.argmax(axis=None), grid_scores.shape)
+            best = find_brightest_peak(grid_scores, min_snr=5)
+            logger.debug(f'Brightest Peak: {best}')
+            if best is not None:
+                best_score = grid_scores[best]
+                best_index = grid_config['grid_index'].index(best)
+                point = grid_config['grid_xyz'][best_index]
+                score = scipy.stats.percentileofscore(grid_scores.ravel(), best_score)
+                self.beamline.goniometer.stage.move_xyz(point[0], point[1], point[2], wait=True)
+                self.beamline.goniometer.save_centering()
+                logger.info(f'Best diffraction at {best_index + 1}: score={score:0.1f}%')
+            else:
+                score = 0.0
+                logger.info(f'Best diffraction not found: score={score:0.1f}%')
 
-            best_score = grid_scores[best]
-            best_index = grid_config['grid_index'].index(best)
-            point = grid_config['grid_xyz'][best_index]
-            score = scipy.stats.percentileofscore(grid_scores.ravel(), best_score)
-            logger.info(f'Best diffraction at {best_index + 1}: score={score:0.1f}%')
             scores.append(score)
-            self.beamline.goniometer.stage.move_xyz(point[0], point[1], point[2], wait=True)
-            self.beamline.goniometer.save_centering()
-            if switch_mode:
-                self.beamline.manager.center(wait=True)
 
         self.score = numpy.mean(scores)
         self.results = {

@@ -32,7 +32,6 @@ class XRFScan(BasicScan):
 
     def configure(self, **kwargs):
         super().configure(**kwargs)
-        energy = max(self.beamline.energy.get_position(), self.config['energy'])
         self.config.update(
             filename=os.path.join(self.config.directory, f"{self.config.name}.xdi"),
             user=misc.get_project_name(),
@@ -55,24 +54,22 @@ class XRFScan(BasicScan):
         logger.debug('Excitation Scan waiting for beamline to become available.')
         with self.beamline.lock:
             saved_attenuation = self.beamline.attenuator.get_position()
-            saved_aperture = self.beamline.aperture.get()
             try:
                 self.emit("progress", 0.01, "Preparing devices ...")
-                self.beamline.manager.scan(wait=False)
                 self.beamline.energy.move_to(self.config['energy'])
                 self.beamline.mca.configure(cooling=True)
+                self.beamline.manager.scan(wait=True)
                 if self.config.low_dose:
-                    self.emit("progress", 0.02, "Adjusting dose ...")
+                    self.emit("progress", 0.02, "Setting attenuation ...")
                     self.beamline.low_dose.on()
-
-                if self.beamline.config.xrf.aperture:
-                    self.beamline.aperture.set(self.beamline.config.xrf.aperture)
-                    time.sleep(1.0)
-
+                    # attenuation = self.beamline.config.xrf.attenuation
+                    # self.beamline.attenuator.move_to(attenuation, wait=True)
+                    # self.config.attenuation = attenuation
                 self.emit("progress", 0.06, f"Setting energy to {self.config['energy']} ...")
                 self.beamline.energy.wait()
-                self.beamline.attenuator.wait()
-                self.beamline.manager.wait()
+                # self.beamline.attenuator.wait()
+                # self.beamline.manager.wait()
+                time.sleep(1)
                 self.emit("progress", .1, "Acquiring spectrum ...")
                 self.beamline.fast_shutter.open()
                 src_id = self.beamline.mca.connect('progress', self.on_mca_progress)
@@ -83,9 +80,9 @@ class XRFScan(BasicScan):
                 self.emit("progress", .9, "Interpreting spectrum ...")
             finally:
                 self.beamline.fast_shutter.close()
-                self.beamline.aperture.set(saved_aperture)
                 self.beamline.low_dose.off()
                 self.beamline.manager.collect()
+                # self.beamline.attenuator.move_to(saved_attenuation)
 
     def on_mca_progress(self, obj, value):
         self.emit("progress", 0.1 + value * 0.8, "Acquiring Spectrum ...")

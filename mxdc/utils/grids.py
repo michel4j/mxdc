@@ -10,11 +10,10 @@ from mxdc.utils.misc import debug_value
 warnings.filterwarnings("ignore", category=DeprecationWarning)
 logger = log.get_module_logger('grids')
 
-
-MAX_STEPS = 101            # Maximum number of images per line
-MAX_EXPOSURE = 501          # Maximum exposure time per frame in ms
-TIME_CONSTANT = 28.903      # Time constant in ms
-PHASE_RANGE = [0.25, 0.45] # Range of valid phase values
+MAX_STEPS = 101  # Maximum number of images per line
+MAX_EXPOSURE = 501  # Maximum exposure time per frame in ms
+TIME_CONSTANT = 28.903  # Time constant in ms
+PHASE_RANGE = [0.25, 0.45]  # Range of valid phase values
 
 
 class ScoringScheme(IntEnum):
@@ -26,7 +25,6 @@ class ScoringScheme(IntEnum):
     SIGNAL = 5
     INTENSITY = 6
     ICE = 7
-
 
 
 class GridSettings:
@@ -66,12 +64,14 @@ class GridSettings:
     def fix(self, steps: int, exposure: int):
         phase = (steps * exposure / TIME_CONSTANT) % 1
         score = self.score_setting(steps, exposure)
-        if score:
+        if score or steps == 1:
             return (steps, exposure)
         else:
             best_steps, best_exposure = self.nearest[:, steps, exposure]
-            logger.info(f"Adjusted grid from {steps}/{exposure} [{score} ~ {phase:0.3f}] -> {best_steps}/{best_exposure}")
-            return best_steps, best_exposure
+            logger.info(
+                f"Adjusted grid from {steps}/{exposure} [{score} ~ {phase:0.3f}] -> {best_steps}/{best_exposure}"
+            )
+            return int(best_steps), int(best_exposure)
 
 
 class AlternateRowReversed:
@@ -144,7 +144,7 @@ class AlternateRowReversed:
     def __exit__(self, exc_type, exc_val, exc_tb) -> bool:
         """Re-reverse alternate rows, preserving any in-context edits."""
         self.array[self.reverse_index::2] = self.array[self.reverse_index::2, ::-1]
-        return False   # do not suppress exceptions
+        return False  # do not suppress exceptions
 
 
 def check_grid_quality(scores: np.ndarray, max_search_lag: int = 32) -> dict:
@@ -407,6 +407,10 @@ def fix_grid(params, grid_config, max_delay=0.650):
 
     max_offset = int(round(max_delay / params['exposure']))
     shape = grid_config['grid_scores'].shape
+
+    if min(shape) < 3:
+        return grid_config
+
     index = np.array(grid_config['grid_index'])
     grid_rows, grid_cols = index[:, 0].reshape(shape), index[:, 1].reshape(shape)
     max_col = grid_cols.max()
@@ -414,9 +418,9 @@ def fix_grid(params, grid_config, max_delay=0.650):
     quality = check_grid_quality(grid_config['grid_scores'], max_search_lag=max_offset)
     quality['lag'] = params['exposure'] * quality['optimal_shift']
     success = (
-       (params['aperture'] <= 10 and quality['r0'] >= 0.5) or
-       (10 < params['aperture'] <= 30 and quality['r0'] >= 0.68) or
-       (params['aperture'] > 30 and quality['r0'] >= 0.2)
+            (params['aperture'] <= 10 and quality['r0'] >= 0.5) or
+            (10 < params['aperture'] <= 30 and quality['r0'] >= 0.68) or
+            (params['aperture'] > 30 and quality['r0'] >= 0.2)
     )
     debug_value(quality)
 
@@ -428,7 +432,7 @@ def fix_grid(params, grid_config, max_delay=0.650):
     grid_cols[::2] -= offset
     grid_cols[1::2] += offset
 
-    #grid_cols[(grid_cols > max_col) | (grid_cols < 0)] = -1
+    # grid_cols[(grid_cols > max_col) | (grid_cols < 0)] = -1
     grid_cols %= max_col
 
     grid_index = list(zip(grid_rows.ravel(), grid_cols.ravel()))

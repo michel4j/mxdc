@@ -6,7 +6,7 @@ import numpy
 from mxdc.utils import converter
 from scipy import interpolate, optimize, signal
 from scipy.integrate import nquad
-from mxdc.utils import fitting
+from mxdc.utils import fitting, misc
 
 from mxdc.conf import SHARE_DIR
 
@@ -147,7 +147,7 @@ def smooth_data(data, times=1, window=11, order=1):
 
 def find_peaks_orig(x, y, width=9, sensitivity=0.01, smooth=True):
     hw = width // 3
-    hw += (hw%2) + 1
+    hw += (hw % 2) + 1
     if smooth:
         ys = smooth_data(y, times=4, window=width)
     else:
@@ -156,7 +156,7 @@ def find_peaks_orig(x, y, width=9, sensitivity=0.01, smooth=True):
     ypp[ypp > 0] = 0.0
     ypp *= -1
     sw = width // 2
-    sw += (sw%2) + 1
+    sw += (sw % 2) + 1
     yp = signal.savgol_filter(ypp, sw, 1, deriv=1)
     peak_patt = "(H{%d}.L{%d})" % (hw - 1, hw - 1)
     ps = ""
@@ -182,7 +182,7 @@ def find_peaks(x, y, width=9, sensitivity=5e-3, smooth=True):
     if smooth:
         for i in range(3):
             y = signal.savgol_filter(y, width, 2)
-    peaks, info = signal.find_peaks(y/y.max(), prominence=1e-3, height=sensitivity)
+    peaks, info = signal.find_peaks(y / y.max(), prominence=1e-3, height=sensitivity)
 
     return list(zip(x[peaks], y[peaks]))
 
@@ -190,8 +190,8 @@ def find_peaks(x, y, width=9, sensitivity=5e-3, smooth=True):
 def get_peak_elements(energy, peaks=[], prec=0.05):
     """find all edges which can be excited at given energy.
     Returns a list of tuples. Each tuple containing the element
-    symbol followed by the edges which are potentially present.  
-    
+    symbol followed by the edges which are potentially present.
+
     E.g   [('Se', 'K'), ('Au', 'L3')]
     """
     peak_energies = set([misc.nearest(v[0], prec) for v in peaks])
@@ -244,9 +244,9 @@ def get_line_info(element_info, factor):
 
 
 def generate_spectrum(info, energy, xa):
-    """ Generate a spectrum for a given element and its edges provided as 
+    """ Generate a spectrum for a given element and its edges provided as
     a tuple of the element name followed by it's edeges
-    
+
     xa is an array of energy values
     """
 
@@ -306,7 +306,7 @@ def interpret_xrf(xo, yo, energy, speedup=4):
     for i in range(1, 24):
         if sz % i == 0: sp = i
     yfunc = interpolate.interp1d(xo, yo, kind='cubic', fill_value=0.0, copy=False, bounds_error=False)
-    xc = numpy.linspace(xo.min(), xo.max(), 1+ sz//sp)
+    xc = numpy.linspace(xo.min(), xo.max(), 1 + sz // sp)
 
     coeffs = numpy.zeros((len(elements) + 1))
     coeffs[-1] = 1.0  # scale
@@ -318,7 +318,7 @@ def interpret_xrf(xo, yo, energy, speedup=4):
 
     # Fit L peaks keeping K-coefficients constant
     new_coeffs, _ = optimize.leastsq(
-        model_err, k_coeffs[:], args=(xc, yfunc, template, lonly==0.0, k_coeffs),
+        model_err, k_coeffs[:], args=(xc, yfunc, template, lonly == 0.0, k_coeffs),
         maxfev=25000
     )
     final_template = calc_template(xo, elements) * new_coeffs[:-1]
@@ -341,10 +341,10 @@ def gaussian_fraction(radius: float, fwhm_x: float, fwhm_y: float) -> float:
         )
 
     def volume(r, fwhm_x, fwhm_y):
-        opts = {'epsabs': 5e-1, 'epsrel': 5e-1}     # we don't need very high accuracy here
+        opts = {'epsabs': 5e-1, 'epsrel': 5e-1}  # we don't need very high accuracy here
         sig_x = fwhm_x / 2.355
         sig_y = fwhm_y / 2.355
-        results = nquad(integrand, [(0, r), (0, numpy.pi/2)], args=(sig_x, sig_y), opts=opts)
+        results = nquad(integrand, [(0, r), (0, numpy.pi / 2)], args=(sig_x, sig_y), opts=opts)
         return results[0] * 4
 
     max_r = 2 * max(fwhm_x, fwhm_y)
@@ -352,4 +352,3 @@ def gaussian_fraction(radius: float, fwhm_x: float, fwhm_y: float) -> float:
     part = volume(radius, fwhm_x, fwhm_y)
 
     return min(1.0, part / full)
-
