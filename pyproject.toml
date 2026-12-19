@@ -89,4 +89,3 @@ format = "{base}.{revision}{distance}"
 [project.optional-dependencies]
 dev = ["Sphinx", "sphinx-rtd-theme", "sphinxcontrib-napoleon"]
 all = ["mxdc[dev]"]
-
