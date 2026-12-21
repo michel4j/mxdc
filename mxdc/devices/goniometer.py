@@ -529,13 +529,12 @@ class SimMD2Gonio(BaseGoniometer):
         :param trigger: trigger object
         """
         super().__init__('Simulated Diffractometer')
+        self.trigger = trigger
+        self.add_features(
+            GonioFeatures.TRIGGERING, GonioFeatures.SCAN4D, GonioFeatures.RASTER4D,
+            GonioFeatures.GATING,
+        )
 
-        if trigger:
-            self.trigger = trigger
-            self.add_features(
-                GonioFeatures.TRIGGERING, GonioFeatures.SCAN4D, GonioFeatures.RASTER4D,
-                GonioFeatures.GATING,
-            )
 
         # create additional components
         self.trigger_output = self.add_pv(f'{root}:TRIGGER')
@@ -591,6 +590,8 @@ class SimMD2Gonio(BaseGoniometer):
         }
 
     def _on_trigger_output(self, obj, high):
+        if not self.trigger:
+            return
         if high:
             self.trigger.on()
         else:
