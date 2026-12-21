@@ -2908,7 +2908,7 @@ requires-dist = [
     { name = "matplotlib" },
     { name = "methodtools" },
     { name = "msgpack" },
-    { name = "mxio" },
+    { name = "mxio", specifier = ">=2026.12.2" },
     { name = "numpy" },
     { name = "opencv-python" },
     { name = "pandas" },
@@ -2939,7 +2939,7 @@ provides-extras = ["all", "dev"]
 
 [[package]]
 name = "mxio"
-version = "2025.10.20"
+version = "2026.12.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "h5py", version = "3.14.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.10'" },
@@ -2956,9 +2956,9 @@ dependencies = [
     { name = "tifffile", version = "2026.3.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version == '3.11.*'" },
     { name = "tifffile", version = "2026.11.12", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/c0/e5/8a2340977be05921b52132e4295b417ab57998f885ad4072f11cc322887a/mxio-2025.10.20.tar.gz", hash = "sha256:c38fe565b2d111a189ab21baa3cb3d441913453912c302e4c42a29e6e33ac12c", size = 123571, upload-time = "2026-12-18T05:10:40.801Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/b8/75/9a50e9e67034b0d3f1ca1f34e9c66c9b4e677bf44cd2ef1e81a33302b27f/mxio-2026.12.2.tar.gz", hash = "sha256:09f452e14ce1cb9cd7e2bc83d574814b7e25697d269443f2f4fc43304bf4819e", size = 158602, upload-time = "2026-12-21T20:23:16.936Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/a9/59/dd412e1846308e14c4be0781e34dcc08a296d788cf79f566a6eb8e3ccf3e/mxio-2025.10.20-py3-none-any.whl", hash = "sha256:98cc2471215459d224a9d54a4d7ebb39197ce1f03c2443ad740925a7ea67d9fe", size = 36332, upload-time = "2026-12-18T05:10:39.848Z" },
+    { url = "https://files.pythonhosted.org/packages/32/52/e9c53eda329fa359ea56db40ac6b9b02a2892c60bdf6301cfac449d4e14c/mxio-2026.12.2-py3-none-any.whl", hash = "sha256:5f9aa40249f2d58e285c2d6a1808aa8338209ee81eca5ed001a64e5755e6cdba", size = 52119, upload-time = "2026-12-21T20:23:15.805Z" },
 ]
 
 [[package]]

@@ -346,12 +346,15 @@ class AuntISARA(AutoMounter):
         self.set_state(ports=ports)
 
     def on_state_changed(self, *args):
-        raw_status = StatusType(self.status_fbk.get())
-        raw_errors = Error(self.error_fbk.get())
-        raw_health = HealthType(self.health_fbk.get())
-        cur_status = self.get_state('status')
-        action = ActionType(self.action_fbk.get())
-
+        try:
+            raw_status = StatusType(self.status_fbk.get())
+            raw_errors = Error(self.error_fbk.get())
+            raw_health = HealthType(self.health_fbk.get())
+            cur_status = self.get_state('status')
+            action = ActionType(self.action_fbk.get())
+        except ValueError as err:
+            logger.error(f'{self.name}: {err}')
+            return
         status = {
             raw_status.IDLE: State.IDLE,
             raw_status.STANDBY: State.STANDBY,

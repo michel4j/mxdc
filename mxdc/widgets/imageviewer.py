@@ -237,8 +237,17 @@ class ImageViewer(Gtk.EventBox, gui.BuilderMixin):
             "frames": dialogs.SmartFilter(
                 name='Diffraction Frames',
                 patterns=[
-                    "*.img", "*.marccd", "*.mccd", "*.pck", "*.nxs", "*.cbf", "*.h5", "*.osc", "*.[0-9][0-9][0-9]",
-                    "*.[0-9][0-9][0-9][0-9]"
+                    "*.img",
+                    "*.marccd",
+                    "*.mccd",
+                    "*.pck",
+                    "*.nxs",
+                    "*.cbf",
+                    "*.h5",
+                    "*.osc",
+                    "*.[0-9][0-9][0-9]",
+                    "*.[0-9][0-9][0-9][0-9]",
+                    "*.sfrm"
                 ]
             ),
             "spots": dialogs.SmartFilter(name='XDS Spot files', patterns=["SPOT.XDS*"]),

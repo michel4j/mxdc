@@ -39,7 +39,7 @@ dependencies = [
   "python-magic",
   "pytz",
   "ipython",
-  "mxio",
+  "mxio>=2026.12.2",
   "humanize",
   "lorem",
   "pandas",
