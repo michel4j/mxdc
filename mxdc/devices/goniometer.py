@@ -521,7 +521,7 @@ class SimMD2Gonio(BaseGoniometer):
     Simulated MD2 Goniometer.
     """
 
-    def __init__(self, root, trigger=None):
+    def __init__(self, root, trigger=None, gating=True):
         """
         MD2-type BaseGoniometer.
 
@@ -531,9 +531,11 @@ class SimMD2Gonio(BaseGoniometer):
         super().__init__('Simulated Diffractometer')
         self.trigger = trigger
         self.add_features(
-            GonioFeatures.TRIGGERING, GonioFeatures.SCAN4D, GonioFeatures.RASTER4D,
-            GonioFeatures.GATING,
+            GonioFeatures.TRIGGERING, GonioFeatures.SCAN4D, GonioFeatures.RASTER4D
         )
+        if gating:
+            self.add_features(GonioFeatures.GATING)
+
 
 
         # create additional components
