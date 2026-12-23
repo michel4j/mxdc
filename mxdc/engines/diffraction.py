@@ -79,10 +79,11 @@ class DataCollector(Engine):
         return analyse, meta_data, dataset.sample
 
     def analyse_dataset(self, future: Future):
-        analyse, meta_data, sample = future.result(timeout=5)
-        self.emit('dataset-ready', meta_data[0]['uuid'], meta_data)
+        analyse, meta_data, sample = future.result(timeout=10)
 
-        for entry in meta_data:
+        for i, entry in enumerate(meta_data):
+            if i == 0:
+                self.emit('dataset-ready', entry['uuid'], meta_data)
             self.analyst.add_dataset(entry)
             self.results.append(entry)
 
