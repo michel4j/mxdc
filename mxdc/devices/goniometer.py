@@ -537,6 +537,7 @@ class SimMD2Gonio(BaseGoniometer):
             self.add_features(GonioFeatures.GATING)
 
 
+
         # create additional components
         self.trigger_output = self.add_pv(f'{root}:TRIGGER')
         self.busy_fbk = self.add_pv(f'{root}:SCAN:BUSY')
