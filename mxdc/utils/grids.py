@@ -70,16 +70,19 @@ class GridSettings:
     def fix(self, steps: int, exposure: int):
         phase = (steps * exposure / TIME_CONSTANT) % 1
         score = self.score_setting(steps, exposure)
-        if score:
-            return (steps, exposure)
-        elif steps == 1:
-            return self.fix_exposure(steps, exposure)
-        else:
-            best_steps, best_exposure = self.nearest[:, steps, exposure]
-            logger.info(
-                f"Adjusted grid from {steps}/{exposure} [{score} ~ {phase:0.3f}] -> {best_steps}/{best_exposure}"
-            )
-            return int(best_steps), int(best_exposure)
+        try:
+            if score:
+                return (steps, exposure)
+            elif steps == 1:
+                return self.fix_exposure(steps, exposure)
+            else:
+                best_steps, best_exposure = self.nearest[:, steps, exposure]
+                logger.info(
+                    f"Adjusted grid from {steps}/{exposure} [{score} ~ {phase:0.3f}] -> {best_steps}/{best_exposure}"
+                )
+                return int(best_steps), int(best_exposure)
+        except Exception:
+            return steps, exposure
 
     def fix_exposure(self, steps: int, exposure: int) -> tuple[int, int]:
         """

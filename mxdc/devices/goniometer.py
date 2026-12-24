@@ -521,7 +521,7 @@ class SimMD2Gonio(BaseGoniometer):
     Simulated MD2 Goniometer.
     """
 
-    def __init__(self, root, trigger=None):
+    def __init__(self, root, gating=True, trigger=None):
         """
         MD2-type BaseGoniometer.
 
@@ -531,9 +531,10 @@ class SimMD2Gonio(BaseGoniometer):
         super().__init__('Simulated Diffractometer')
         self.trigger = trigger
         self.add_features(
-            GonioFeatures.TRIGGERING, GonioFeatures.SCAN4D, GonioFeatures.RASTER4D,
-            GonioFeatures.GATING,
+            GonioFeatures.TRIGGERING, GonioFeatures.SCAN4D, GonioFeatures.RASTER4D
         )
+        if gating:
+            self.add_features(GonioFeatures.GATING)
 
 
         # create additional components
@@ -655,6 +656,11 @@ class SimMD2Gonio(BaseGoniometer):
             kwargs['snake'] = 1
             kwargs['width'] *= 1e-3
             kwargs['height'] *= 1e-3
+            velo = kwargs['width'] / (kwargs['hsteps'] * kwargs['time'])
+
+            self.stage.y1.configure(speed=velo)
+            self.stage.y2.configure(speed=velo)
+
             kwargs['start'] = map(float, kwargs['start_pos'])
             timeout = kwargs['hsteps'] * kwargs['vsteps'] * kwargs['time'] + 10
             kwargs['lines'] = kwargs['vsteps']
