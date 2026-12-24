@@ -657,10 +657,6 @@ class SimMD2Gonio(BaseGoniometer):
             kwargs['snake'] = 1
             kwargs['width'] *= 1e-3
             kwargs['height'] *= 1e-3
-            velo = kwargs['width'] / (kwargs['hsteps'] * kwargs['time'])
-
-            self.stage.y1.configure(speed=velo)
-            self.stage.y2.configure(speed=velo)
 
             kwargs['start'] = map(float, kwargs['start_pos'])
             timeout = kwargs['hsteps'] * kwargs['vsteps'] * kwargs['time'] + 10

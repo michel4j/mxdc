@@ -431,6 +431,45 @@ class QuantaxMCA(XFlashMCA):
         self.set_state(progress=value/100)
 
 
+class SimpleMCA(BaseMCA):
+    """
+    Simple EPICS multi-element mcaRecord based fluorescence detector.
+
+    :param root: (str), Root PV name of the mcaRecord.
+    :param channels: (int), Number of channels.
+    """
+    count_time_fbk: epics.PV
+
+    def __init__(self, root, channels=4096, elements=1, descr='XFD MCA'):
+        super().__init__(root, elements=elements, channels=channels)
+        self.name = descr
+
+    def custom_setup(self, root, **kwargs):
+        self.start_cmd = self.add_pv(f"{root}:mca1.ERST")
+        self.stop_cmd = self.add_pv(f"{root}:mca1.STOP")
+        self.mca_data = [self.add_pv(f"{root}:mca{d + 1:d}") for d in range(self.elements)]
+
+        self.acquiring = self.add_pv(f"{root}:mca1.ACQG")
+
+        self.count_time = self.add_pv(f"{root}:mca1.PRTM")
+        self.count_time_fbk = self.add_pv(f"{root}:mca1.ERTM")
+        self.slope = self.add_pv(f"{root}:mca1.CALS")
+        self.offset = self.add_pv(f"{root}:mca1.CALO")
+        self.count_time_fbk.connect("changed", self.on_progress_time)
+
+    def get_count_rates(self):
+        # get IRC and OCR tuple
+        return [(-1, -1)]
+
+    def on_progress_time(self, obj, value):
+        total = self.count_time.get()
+        if total:
+            self.set_state(progress=min(1.0, value/total))
+
+    def update_progress(self, increment):
+        return True
+
+
 class VortexMCA(BaseMCA):
     """
     EPICS based 4-element Vortex ME4 detector object.
