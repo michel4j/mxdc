@@ -445,14 +445,12 @@ class SimpleMCA(BaseMCA):
         self.name = descr
 
     def custom_setup(self, root, **kwargs):
-        self.start_cmd = self.add_pv(f"{root}:mca1.ERST")
-        self.stop_cmd = self.add_pv(f"{root}:mca1.STOP")
+        self.start_cmd = self.add_pv(f"{root}:EraseStart")
+        self.stop_cmd = self.add_pv(f"{root}:StopAll")
         self.mca_data = [self.add_pv(f"{root}:mca{d + 1:d}") for d in range(self.elements)]
-
-        self.acquiring = self.add_pv(f"{root}:mca1.ACQG")
-
-        self.count_time = self.add_pv(f"{root}:mca1.PRTM")
-        self.count_time_fbk = self.add_pv(f"{root}:mca1.ERTM")
+        self.acquiring = self.add_pv(f"{root}:Acquiring")
+        self.count_time = self.add_pv(f"{root}:PresetReal")
+        self.count_time_fbk = self.add_pv(f"{root}:PresetLive")
         self.slope = self.add_pv(f"{root}:mca1.CALS")
         self.offset = self.add_pv(f"{root}:mca1.CALO")
         self.count_time_fbk.connect("changed", self.on_progress_time)

@@ -1,5 +1,6 @@
 """This module defines classes aid interfaces for X-Ray fluorescence."""
 import copy
+import math
 import time
 import os
 import numpy
@@ -250,7 +251,8 @@ class MADScan(BasicScan):
 
                     if i == 0:
                         ref_value = i0
-                    counts = (y * ref_value / i0, ) + counts
+                    scale = 1.0 if math.isclose(i0, 0.0, rel_tol=1e-12) else ref_value / i0
+                    counts = (y * scale, ) + counts
                     row = (x,) + counts
                     self.raw_data.append(row)
                     self.emit("new-point", row)
