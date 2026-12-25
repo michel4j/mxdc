@@ -274,8 +274,8 @@ class RasterController(Object):
 
     def on_complete(self, collector, data):
         params, grid_config = data
-        grid_config = grids.fix_grid(params, grid_config, max_delay=0.65)
-        self.update_scores(params, grid_config)
+        #grid_config = grids.fix_grid(params, grid_config, max_delay=0.65)
+        #self.update_scores(params, grid_config)
         self.props.state = self.StateType.READY
         self.control.progress_fbk.set_text("Rastering analysis complete.")
         logger.info('Saving overlay ...')

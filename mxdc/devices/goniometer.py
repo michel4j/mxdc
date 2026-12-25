@@ -676,7 +676,7 @@ class SimMD2Gonio(BaseGoniometer):
                 kwargs['mode'] = 'helical'
                 kwargs['angle'] = self.omega.get_position()
                 misc.set_settings(self.helix_settings, debug=True, **kwargs)
-                self.wait_stop(timeout=60)
+                self.wait_stop(timeout=kwargs['lines'] * kwargs['time'] + 10)
                 self.scan_cmd.put(1)
             else:
                 misc.set_settings(self.raster_settings, debug=True, **kwargs)
@@ -779,7 +779,7 @@ class SimGonio(BaseGoniometer):
         return self._scanning
 
     def grid_settings(self):
-        settings = supert().grid_settings()
+        settings = super().grid_settings()
         settings['fix_raster_exposure'] = True
         return settings
 
