@@ -271,4 +271,5 @@ Video
     REDISCamera
     AxisCamera
     AxisPTZCamera
+    ZMQVideo
 

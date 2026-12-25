@@ -11,6 +11,7 @@ import cv2
 import numpy
 import redis
 import requests
+import zmq
 from PIL import Image
 from zope.interface import implementer
 
@@ -357,6 +358,73 @@ class REDISCamera(VideoSrc):
 
     def fetch_frame(self):
         self.fetch_frame_jpg()
+
+
+class ZMQVideo(VideoSrc):
+    """
+    ZMQ SUB Video Camera fetching JPEG images.
+
+    :param address: ZMQ endpoint address (e.g. 'tcp://localhost:5555')
+    :param size: Expected frame size as (width, height)
+    :param name: Camera name
+    :param maxfps: Max frames per second
+    :param topic: ZMQ subscription topic (default b'')
+    :param timeout: Receive timeout in milliseconds
+    """
+
+    def __init__(self, address, size=(768, 576), name='ZMQ Camera', maxfps=15.0, topic=b'', timeout=1000):
+        super().__init__(name=name, maxfps=maxfps, size=size)
+        self.address = address
+        self.topic = topic.encode() if isinstance(topic, str) else topic
+        self.timeout = timeout
+        self._lock = threading.Lock()
+        self._context = zmq.Context.instance()
+        self._socket = None
+        self._connect()
+        self.set_state(active=True)
+
+    def _connect(self):
+        socket = self._context.socket(zmq.SUB)
+        socket.setsockopt(zmq.LINGER, 0)
+        socket.setsockopt(zmq.RCVHWM, 2)
+        socket.setsockopt(zmq.RCVTIMEO, self.timeout)
+        socket.setsockopt(zmq.SUBSCRIBE, self.topic)
+        socket.connect(self.address)
+        self._socket = socket
+
+    def fetch_frame(self):
+        with self._lock:
+            if self._socket is None:
+                self._connect()
+            try:
+                parts = self._socket.recv_multipart()
+                while True:
+                    try:
+                        parts = self._socket.recv_multipart(zmq.NOBLOCK)
+                    except zmq.Again:
+                        break
+            except zmq.Again:
+                return
+            except zmq.ZMQError as e:
+                logger.error(f'({self.name}) ZMQ receive failed: {e}')
+                return
+
+        if not parts:
+            return
+
+        try:
+            img = Image.open(BytesIO(parts[-1]))
+            img.load()
+            self.frame = img
+        except Exception as e:
+            logger.error(f'({self.name}) Failed to decode JPEG frame: {e}')
+
+    def cleanup(self):
+        super().cleanup()
+        with self._lock:
+            if self._socket is not None:
+                self._socket.close()
+                self._socket = None
 
 
 class AxisCamera(JPGCamera):
